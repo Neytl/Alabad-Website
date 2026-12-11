@@ -229,10 +229,6 @@ function setUpDBInputs() {
         get("spanishOption").classList.add("hidden");
     }
 
-    // Check boxes
-    get("isPublicDomain").checked = !!songData.isPublicDomain;
-    get("isChartCompleted").checked = !!songData.isChartCompleted;
-
     // Song Styles
     forEachClassElement("songStyleButton", function (element) {
         element.classList.remove("chosen");
@@ -318,7 +314,7 @@ function tryUpdate(inputElements) {
     // Toggle edit/view
     hideUpdate(inputElements);
 
-    let newValue = inputElements.dbInput.value;
+    let newValue = inputElements.dbInput.value.trim();
     let showValueDiv = inputElements.showValue;
 
     // No Update
@@ -415,7 +411,6 @@ function addCurrentSong() {
     }
 
     newSongData.language = get("languageData").value;
-    newSongData.isPublicDomain = get("isPublicDomain").checked;
 
     // Text
     newSongData.text = songData.text;
@@ -447,8 +442,6 @@ function addCurrentSong() {
             }
 
             songData.language = responseJson.language;
-            newSongData.isPublicDomain = responseJson.isPublicDomain;
-            newSongData.isChartCompleted = responseJson.isChartCompleted;
             songData.styles = responseJson.styles;
             saveTabs();
 
@@ -502,14 +495,6 @@ function requestUpdate(updateEndpoint, newVaule) {
                 break;
             case "Language":
                 songData.language = newVaule;
-                saveTabs();
-                break;
-            case "IsPublicDomain":
-                songData.isPublicDomain = newVaule;
-                saveTabs();
-                break;
-            case "IsChartCompleted":
-                songData.isChartCompleted = newVaule;
                 saveTabs();
                 break;
             case "SearchTerms":
@@ -599,6 +584,11 @@ function logSuccess(response, retryMethod) {
                 runLogout();
                 alert("Update failed: Could not connect to database");
                 break;
+            case 403: // Forbidden - Limit reached
+                alert(usingSpanish() ?
+                    "Has alcanzado el límite de canciones en tu cuenta. Cambia tu plan de cuenta para continuar." :
+                    "You have reached the limit for songs on your account. Upgrade your account plan to continue.");
+                return;
             case 400: // Bad request - invalid update
                 alert("Update failed: Invalid update");
                 break;
@@ -759,10 +749,12 @@ async function onValidLogin(response) {
 
 // Logout of the cabinet database
 function runLogout() {
-    unloadLoggedInFeatures();
     localStorage.setItem("connection", "loggedOut");
+    localStorage.removeItem("loggedInUserDisplayName");
+    localStorage.removeItem("loggedInUserId");
     localStorage.removeItem("showUnfinishedSongs");
     token = null;
+    unloadLoggedInFeatures();
 
     // Ping the server to delete the refresh token
     fetch(loginURL + "/logout", {
@@ -784,6 +776,10 @@ function runLogout() {
     }
 
     tabButtonClasses.add("inactive");
+}
+
+function unloadLoggedInFeatures() {
+    // TODO?
 }
 
 // Called when a connection is established with the database
@@ -898,7 +894,7 @@ function uploadPowerPointFormData(slidesText, attemptNumber) {
             })
         }
     ).then(response => {
-        if (!logSuccess(response, () => { uploadPowerPointFormData(formData, attemptNumber + 1) })) return;
+        if (!logSuccess(response, () => { uploadPowerPointFormData(slidesText, attemptNumber + 1) })) return;
 
         // Success!
         get("PowerPointSection").classList.remove("missing");
